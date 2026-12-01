@@ -5,6 +5,10 @@
 		"type": "git",
 		"url": "https://github.com/kontent-ai/core-sdk-js"
 	},
+	"homepage": "https://github.com/kontent-ai/core-sdk-js#readme",
+	"bugs": {
+		"url": "https://github.com/kontent-ai/core-sdk-js/issues"
+	},
 	"private": false,
 	"author": "richard sustek",
 	"license": "MIT",
@@ -33,7 +37,8 @@
 		"./schema": {
 			"types": "./dist/schema/schema_api.d.ts",
 			"default": "./dist/schema/schema_api.js"
-		}
+		},
+		"./package.json": "./package.json"
 	},
 	"type": "module",
 	"packageManager": "pnpm@11.22.0",
@@ -46,7 +51,7 @@
 		"test": "vitest run --config=vitest.config.ts --coverage",
 		"test:unit": "vitest run --config=vitest-unit.config.ts",
 		"test:integration": "vitest run --config=vitest-integration.config.ts",
-		"lint": "pnpm run knip && pnpm run biome:check && pnpm run oxlint && pnpm run knip",
+		"lint": "pnpm run knip && pnpm run biome:check && pnpm run oxlint",
 		"oxlint": "oxlint --type-aware --type-check --deny-warnings lib tests scripts",
 		"knip": "knip",
 		"knip:production": "knip --production",
@@ -55,9 +60,9 @@
 		"biome:fix:unsafe": "biome check --write --unsafe",
 		"clean": "tsx ./scripts/clean.ts",
 		"update:version": "tsx ./scripts/update-version.ts",
-		"bump:patch": "pnpm run build && npm version patch -m \"v%s\" && pnpm run build:ts && git push --follow-tags",
-		"bump:minor": "pnpm run build && npm version minor -m \"v%s\" && pnpm run build:ts && git push --follow-tags",
-		"bump:major": "pnpm run build && npm version major -m \"v%s\" && pnpm run build:ts && git push --follow-tags"
+		"bump:patch": "pnpm run build && npm version patch -m \"v%s\" && pnpm run build && git push --follow-tags",
+		"bump:minor": "pnpm run build && npm version minor -m \"v%s\" && pnpm run build && git push --follow-tags",
+		"bump:major": "pnpm run build && npm version major -m \"v%s\" && pnpm run build && git push --follow-tags"
 	},
 	"peerDependencies": {
 		"@standard-schema/spec": "^1",

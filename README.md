@@ -19,6 +19,7 @@ Before using this package, make sure your environment matches the published pack
 - Peer dependencies: `@standard-schema/spec` (types only) and `ts-pattern`
 - `@zod/mini` (^4), only if you use the `@kontent-ai/core-sdk/schema` entry point
 - `vitest` (^5), only if you use the `@kontent-ai/core-sdk/testkit` entry point
+- TypeScript with `strict` (or at least `strictNullChecks`) enabled. The `@kontent-ai/core-sdk/schema` types are inferred from Zod, which needs strict null checks.
 
 With modern package managers such as npm, peer dependencies are typically installed automatically, so you usually only need:
 
