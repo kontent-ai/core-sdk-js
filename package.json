@@ -44,6 +44,7 @@
 	"packageManager": "pnpm@11.22.0",
 	"sideEffects": false,
 	"scripts": {
+		"prepare": "pnpm run biome:fix",
 		"prepublishOnly": "pnpm run build && pnpm run test",
 		"build": "pnpm run lint && pnpm run clean && pnpm run build:ts && pnpm run update:version",
 		"build:ts": "tsc -p tsconfig.build.json",
@@ -78,18 +79,18 @@
 		}
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.3",
+		"@biomejs/biome": "2.6.9",
 		"@kontent-ai/biome-config": "0.7.3",
 		"@kontent-ai/oxlint-config": "0.0.4",
 		"@standard-schema/spec": "1.1.0",
-		"@types/node": "26.6.5",
-		"@vitest/coverage-v8": "5.0.5",
+		"@types/node": "26.6.11",
+		"@vitest/coverage-v8": "5.1.2",
 		"@zod/mini": "4.6.7",
-		"knip": "6.43.0",
-		"oxlint": "1.89.0",
-		"oxlint-tsgolint": "7.0.2005",
+		"knip": "6.50.0",
+		"oxlint": "1.96.0",
+		"oxlint-tsgolint": "7.0.2009",
 		"tsx": "4.23.15",
 		"typescript": "7.0.2",
-		"vitest": "5.0.5"
+		"vitest": "5.1.2"
 	}
 }
