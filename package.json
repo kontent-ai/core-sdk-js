@@ -41,9 +41,10 @@
 		"./package.json": "./package.json"
 	},
 	"type": "module",
-	"packageManager": "pnpm@11.22.0",
+	"packageManager": "pnpm@12.25.1",
 	"sideEffects": false,
 	"scripts": {
+		"deps:upgrade": "npx npm-check-updates@latest --upgrade && pnpm install",
 		"prepare": "pnpm run biome:fix",
 		"prepublishOnly": "pnpm run build && pnpm run test",
 		"build": "pnpm run lint && pnpm run clean && pnpm run build:ts && pnpm run update:version",
