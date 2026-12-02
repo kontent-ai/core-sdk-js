@@ -54,7 +54,7 @@ describe("Handling parse errors in default http adapter", () => {
 		expect(result.payload).toStrictEqual(payload);
 	});
 
-	it("Should throw AdapterParseError when response.json() throws", async () => {
+	it("Should throw AdapterParseError when the JSON response body is not valid JSON", async () => {
 		stubFetchWithResponse(() => new Response("not json", { headers: jsonContentTypeHeaders }));
 
 		await expect(

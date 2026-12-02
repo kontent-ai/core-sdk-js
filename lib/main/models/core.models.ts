@@ -58,7 +58,7 @@ export type RetryStrategyOptions = {
 	 *     is not consulted for them.
 	 *   - API business/validation error response (`kontentErrorResponse`)
 	 *   - Invalid request body (`invalidBody`) and invalid URL (`invalidUrl`)
-	 *   - Unreadable response body (`invalidResponseBody`), schema mismatch (`schemaMismatch`) and transform errors (`transformError`)
+	 *   - Unreadable response body (`invalidResponseBody`), schema mismatch (`schemaMismatch`), unresolvable schema (`invalidSchema`) and transform errors (`transformError`)
 	 *   - Aborted requests (`aborted`), including requests stopped by `AbortSignal.timeout()`
 	 *
 	 * Retrying transient 5xx responses is intentionally not done by default. To retry them, implement a custom `HttpService`.

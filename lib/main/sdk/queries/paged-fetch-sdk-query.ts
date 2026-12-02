@@ -24,12 +24,16 @@ type PagedQueryBaseInput<TPayload extends JsonValue, TError extends KontentSdkEr
 	readonly getNextPageData: GetNextPageData<TPayload, TMeta, TExtra>;
 };
 
-type PagedFetchQueryInput<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra, TPagingExtra> = PagedQueryBaseInput<
-	TPayload,
-	TError,
+/**
+ * Input of `createPagedFetchQuery`.
+ */
+export type PagedFetchQueryRequest<
+	TPayload extends JsonValue,
+	TError extends KontentSdkError,
 	TMeta,
-	TExtra
-> & {
+	TExtra,
+	TPagingExtra,
+> = PagedQueryBaseInput<TPayload, TError, TMeta, TExtra> & {
 	readonly mapPagingExtraResponseProps: (responses: readonly QueryResponse<TPayload, TMeta, TExtra>[]) => TPagingExtra;
 };
 
@@ -50,7 +54,7 @@ type NextPage =
 	| undefined;
 
 export function createPagedFetchQuery<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra, TPagingExtra>(
-	data: PagedFetchQueryInput<TPayload, TError, TMeta, TExtra, TPagingExtra>,
+	data: PagedFetchQueryRequest<TPayload, TError, TMeta, TExtra, TPagingExtra>,
 ): PagedFetchQuery<TPayload, TError, TMeta, TExtra, TPagingExtra> {
 	const getPagingData = (config?: PagingConfig): PagingInput<TPayload, TError, TMeta, TExtra> => ({
 		...data,

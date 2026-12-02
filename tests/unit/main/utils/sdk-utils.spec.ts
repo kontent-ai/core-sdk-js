@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { JsonValue } from "../../../../lib/main/main_api.js";
 import type { ErrorReason } from "../../../../lib/main/models/error.models.js";
 import type { PagedFetchQuery } from "../../../../lib/main/sdk/sdk-models.js";
-import { isPagingQuery, validatePayloads } from "../../../../lib/main/sdk/sdk-utils.js";
+import { isPagingQuery, type PayloadToValidate, validatePayloads } from "../../../../lib/main/sdk/sdk-utils.js";
 
 describe("isPagingQuery", () => {
 	it("Should return true for object with paging query shape", () => {
@@ -100,7 +100,7 @@ describe("validatePayloads", () => {
 
 		const result = await validatePayloads({ schema: schemaFactory, payloads: [validPayload, invalidPayloadA] });
 
-		expect(result?.details.reason).toBe("schemaMismatch" satisfies ErrorReason);
+		expect(result.error?.details.reason).toBe("schemaMismatch" satisfies ErrorReason);
 		expect(schemaFactory).toHaveBeenCalledOnce();
 	});
 
@@ -110,16 +110,54 @@ describe("validatePayloads", () => {
 			payloads: [invalidPayloadA],
 		});
 
-		expect(result).toBeUndefined();
+		expect(result).toStrictEqual({ success: true, data: [invalidPayloadA] });
 	});
 
-	it("Should return undefined when all payloads match the schema", async () => {
+	it("Should return the payloads when all payloads match the schema", async () => {
 		const result = await validatePayloads({
 			schema: nameSchema,
 			payloads: [validPayload],
 		});
 
-		expect(result).toBeUndefined();
+		expect(result).toStrictEqual({ success: true, data: [validPayload] });
+	});
+
+	it("Should return the schema output instead of the raw payload", async () => {
+		const schemaWithDefault = z.object({ name: z.string(), title: z._default(z.string(), "fallback") });
+
+		// the raw payload lacks `title`, the schema output always has it
+		const result = await validatePayloads<
+			{ readonly name: string; readonly title?: string },
+			PayloadToValidate<{ readonly name: string; readonly title?: string }>
+		>({
+			schema: schemaWithDefault,
+			payloads: [{ url: validPayload.url, payload: { name: "valid" } }],
+		});
+
+		expect(result).toStrictEqual({ success: true, data: [{ url: validPayload.url, payload: { name: "valid", title: "fallback" } }] });
+	});
+
+	it("Should return an invalidSchema error when the lazy schema factory rejects", async () => {
+		const loadError = new Error("Failed to load schema chunk");
+
+		const result = await validatePayloads({
+			schema: async () => await Promise.reject<typeof nameSchema>(loadError),
+			payloads: [validPayload],
+		});
+
+		expect(result.error?.details.reason).toBe("invalidSchema" satisfies ErrorReason);
+		expect(result.error?.url).toBe(validPayload.url.toString());
+		expect(result.error?.cause).toBe(loadError);
+	});
+
+	it("Should return an invalidSchema error without url when there are no payloads", async () => {
+		const result = await validatePayloads({
+			schema: async () => await Promise.reject<typeof nameSchema>(new Error("Failed")),
+			payloads: [],
+		});
+
+		expect(result.error?.details.reason).toBe("invalidSchema" satisfies ErrorReason);
+		expect(result.error?.url).toBe("");
 	});
 
 	it("Should return the error of the first mismatching payload in input order", async () => {
@@ -128,8 +166,8 @@ describe("validatePayloads", () => {
 			payloads: [validPayload, invalidPayloadA, invalidPayloadB],
 		});
 
-		expect(result?.details.reason).toBe("schemaMismatch" satisfies ErrorReason);
-		expect(result?.url).toStrictEqual(invalidPayloadA.url.toString());
+		expect(result.error?.details.reason).toBe("schemaMismatch" satisfies ErrorReason);
+		expect(result.error?.url).toStrictEqual(invalidPayloadA.url.toString());
 	});
 
 	it("Should validate with any Standard Schema implementation and expose its issues", async () => {
@@ -150,7 +188,7 @@ describe("validatePayloads", () => {
 			payloads: [validPayload, invalidPayloadA],
 		});
 
-		expect(result?.details.reason).toBe("schemaMismatch" satisfies ErrorReason);
-		expect(result?.details.reason === "schemaMismatch" && result.details.issues).toStrictEqual([issue]);
+		expect(result.error?.details.reason).toBe("schemaMismatch" satisfies ErrorReason);
+		expect(result.error?.details.reason === "schemaMismatch" && result.error.details.issues).toStrictEqual([issue]);
 	});
 });

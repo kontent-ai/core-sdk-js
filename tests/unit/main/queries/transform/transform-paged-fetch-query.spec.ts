@@ -492,3 +492,20 @@ describe("transformPagedFetchQuery - fetchAllPages invokes transform exactly onc
 		expect(result.responses).toHaveLength(multiPages.length);
 	});
 });
+
+describe("transformPagedFetchQuery - fetchAllPagesSafe returns the transform schema output for every page", async () => {
+	const transformedQuery = transformPagedFetchQuery({
+		query: buildBaseQuery({ pages: multiPages }),
+		transform: (responses) => responses,
+		transformSchema: z.object({ name: z.string(), title: z._default(z.string(), "fallback") }),
+		mapError: (error) => error,
+	});
+
+	const result = await transformedQuery.fetchAllPagesSafe();
+
+	it("Should apply the transform schema default to every page", () => {
+		expect(result.responses?.map((response) => response.payload)).toStrictEqual(
+			multiPages.map((page) => ({ name: page.name, title: "fallback" })),
+		);
+	});
+});

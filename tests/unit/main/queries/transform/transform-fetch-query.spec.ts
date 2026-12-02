@@ -223,3 +223,33 @@ describe("transformFetchQuery - accepts a Zod schema passed directly", async () 
 		expect(response?.payload).toStrictEqual({ name: "test" });
 	});
 });
+
+describe("transformFetchQuery - payload is the transform schema output", async () => {
+	const transformedQuery = transformFetchQuery({
+		query: buildBaseQuery(),
+		transform: (response) => response,
+		transformSchema: z.object({ name: z.string(), title: z._default(z.string(), "fallback") }),
+		mapError: (error) => error,
+	});
+
+	const { response } = await transformedQuery.fetchSafe();
+
+	it("Should apply the transform schema default to the payload", () => {
+		expect(response?.payload).toStrictEqual({ name: "test", title: "fallback" });
+	});
+});
+
+describe("transformFetchQuery - lazy transform schema factory rejects", async () => {
+	const transformedQuery = transformFetchQuery({
+		query: buildBaseQuery(),
+		transform: (response) => response,
+		transformSchema: async () => await Promise.reject<z.ZodMiniType<typeof jsonResponse>>(new Error("Failed to load schema chunk")),
+		mapError: (error) => error,
+	});
+
+	const { error } = await transformedQuery.fetchSafe();
+
+	it(`Should resolve with an '${"invalidSchema" satisfies ErrorReason}' error`, () => {
+		expect(error?.details.reason).toBe("invalidSchema" satisfies ErrorReason);
+	});
+});

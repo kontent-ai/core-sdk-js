@@ -30,6 +30,7 @@ export type ErrorDetails =
 	| ReasonData<"invalidBody", ErrorWithOriginalError>
 	| ReasonData<"invalidUrl", ErrorWithOriginalError>
 	| ReasonData<"aborted", ErrorWithOriginalError>
+	| ReasonData<"invalidSchema", ErrorWithOriginalError>
 	| ReasonData<
 			"schemaMismatch",
 			{

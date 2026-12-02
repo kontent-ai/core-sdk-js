@@ -2,10 +2,14 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { SafeHttpResult } from "../http/http.models.js";
 import { KontentSdkError } from "../models/error.models.js";
 import type { JsonValue } from "../models/json.models.js";
-import { isDefined } from "../utils/core.utils.js";
 import { resolveSchema, type SchemaInput } from "../utils/schema.utils.js";
-import { unwrapOrThrow } from "../utils/try-catch.utils.js";
+import { type Failure, type Success, type TryCatchResult, tryCatchAsync, unwrapOrThrow } from "../utils/try-catch.utils.js";
 import type { PagedFetchQuery, Query } from "./sdk-models.js";
+
+export type PayloadToValidate<TPayload extends JsonValue> = {
+	readonly url: URL;
+	readonly payload: TPayload;
+};
 
 /**
  * Turns an iterator of safe results into an iterator of responses that throws on the first failure.
@@ -34,56 +38,94 @@ export function isPagingQuery<TPayload extends JsonValue, TError extends Kontent
 	);
 }
 
-async function validatePayload<TPayload extends JsonValue>({
-	url,
-	payload,
-	schema,
-}: {
-	readonly url: URL;
-	readonly payload: TPayload;
-	readonly schema: StandardSchemaV1<unknown, TPayload>;
-}): Promise<KontentSdkError | undefined> {
-	const { issues } = await schema["~standard"].validate(payload);
-
-	if (!issues) {
-		return undefined;
-	}
-
-	return new KontentSdkError({
-		baseErrorData: {
-			message: `Failed to parse response payload for '${url.toString()}'`,
-			url: url.toString(),
-			retryStrategyOptions: undefined,
-			retryAttempt: undefined,
-		},
-		details: {
-			reason: "schemaMismatch",
-			issues,
-			payload,
-			url,
-		},
-	});
-}
-
 /**
  * Validates payloads against the schema when one is provided.
- * Returns the error for the first payload (in input order) that does not match the schema, or `undefined`
- * when no schema is provided or all payloads match.
+ *
+ * On success returns the items in input order, each with its payload replaced by the schema output (e.g. with defaults applied)
+ * when a schema is provided, or unchanged otherwise. On failure returns the error for the first payload (in input order) that does not match
+ * the schema, or an `invalidSchema` error when the schema could not be resolved (e.g. a lazy schema factory rejected).
  */
-export async function validatePayloads<TPayload extends JsonValue>({
+export async function validatePayloads<TPayload extends JsonValue, TItem extends PayloadToValidate<TPayload>>({
 	schema,
 	payloads,
 }: {
 	readonly schema: SchemaInput<TPayload>;
-	readonly payloads: readonly { readonly url: URL; readonly payload: TPayload }[];
-}): Promise<KontentSdkError | undefined> {
-	const resolvedSchema = await resolveSchema(schema);
-	if (!resolvedSchema) {
-		return undefined;
+	readonly payloads: readonly TItem[];
+}): Promise<TryCatchResult<readonly TItem[], KontentSdkError>> {
+	const { success, data: resolvedSchema, error } = await tryCatchAsync(async () => await resolveSchema(schema));
+
+	if (!success) {
+		return { success: false, error: createInvalidSchemaError(error, payloads) };
 	}
 
-	const results = await Promise.all(
-		payloads.map(async ({ url, payload }) => await validatePayload({ url, payload, schema: resolvedSchema })),
-	);
-	return results.find(isDefined);
+	if (!resolvedSchema) {
+		return { success: true, data: payloads };
+	}
+
+	const results = await Promise.all(payloads.map(async (item) => await validatePayload({ item, schema: resolvedSchema })));
+	const firstFailure = results.find(isFailure);
+
+	if (firstFailure) {
+		return firstFailure;
+	}
+
+	return { success: true, data: results.filter(isSuccess).map(({ data }) => data) };
+}
+
+function isSuccess<TData, TError>(result: TryCatchResult<TData, TError>): result is Success<{ readonly data: TData }> {
+	return result.success;
+}
+
+function isFailure<TData, TError>(result: TryCatchResult<TData, TError>): result is Failure<{ readonly data?: never }, TError> {
+	return !result.success;
+}
+
+async function validatePayload<TPayload extends JsonValue, TItem extends PayloadToValidate<TPayload>>({
+	item,
+	schema,
+}: {
+	readonly item: TItem;
+	readonly schema: StandardSchemaV1<unknown, TPayload>;
+}): Promise<TryCatchResult<TItem, KontentSdkError>> {
+	const { url, payload } = item;
+	const result = await schema["~standard"].validate(payload);
+
+	if (!result.issues) {
+		return { success: true, data: { ...item, payload: result.value } };
+	}
+
+	return {
+		success: false,
+		error: new KontentSdkError({
+			baseErrorData: {
+				message: `Failed to parse response payload for '${url.toString()}'`,
+				url: url.toString(),
+				retryStrategyOptions: undefined,
+				retryAttempt: undefined,
+			},
+			details: {
+				reason: "schemaMismatch",
+				issues: result.issues,
+				payload,
+				url,
+			},
+		}),
+	};
+}
+
+function createInvalidSchemaError(error: unknown, payloads: readonly PayloadToValidate<JsonValue>[]): KontentSdkError {
+	const url = payloads[0]?.url.toString() ?? "";
+
+	return new KontentSdkError({
+		baseErrorData: {
+			message: `Failed to resolve the schema used to validate the response payload for '${url}'`,
+			url,
+			retryStrategyOptions: undefined,
+			retryAttempt: undefined,
+		},
+		details: {
+			reason: "invalidSchema",
+			originalError: error,
+		},
+	});
 }

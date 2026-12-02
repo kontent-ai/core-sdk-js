@@ -2,7 +2,7 @@ import * as z from "@zod/mini";
 import { describe, expect, it, vi } from "vitest";
 import type { HttpService } from "../../../../lib/main/http/http.models.js";
 import type { Header, KnownHeaderName } from "../../../../lib/main/models/core.models.js";
-import type { ErrorReason } from "../../../../lib/main/models/error.models.js";
+import type { ErrorReason, KontentSdkError } from "../../../../lib/main/models/error.models.js";
 import { inspectQuery, resolveQuery } from "../../../../lib/main/sdk/resolve-query.js";
 import { createAuthorizationHeader, createSdkIdHeader } from "../../../../lib/main/utils/header.utils.js";
 import { getTestHttpServiceWithJsonResponse, getTestSdkInfo, stubFetchWithResponse } from "../../../../lib/testkit/testkit.utils.js";
@@ -236,5 +236,56 @@ describe("inspectQuery - SDK-managed headers take precedence over request header
 		const headers = getRequestHeaders({ requestHeaders: [customHeader] });
 
 		expect(headers).toContainEqual(customHeader);
+	});
+});
+
+describe("resolveQuery - payload is the schema output", async () => {
+	const schema = z.object({ name: z.string(), title: z._default(z.string(), "fallback") });
+
+	const { response } = await resolveQuery({
+		method: "GET",
+		url: "https://domain.com",
+		body: null,
+		config: {
+			httpService: getTestHttpServiceWithJsonResponse({ statusCode: 200, jsonResponse: { name: "test" } }),
+		},
+		schema,
+		sdkInfo: getTestSdkInfo(),
+		mapMetadata: () => ({}),
+		mapError: (error) => error,
+		mapExtraResponseProps: () => ({}),
+	});
+
+	it("Should apply the schema default to the payload", () => {
+		expect(response?.payload).toStrictEqual({ name: "test", title: "fallback" });
+	});
+});
+
+describe("resolveQuery - lazy schema factory rejects", async () => {
+	const loadError = new Error("Failed to load schema chunk");
+	const mapError = vi.fn((error: KontentSdkError) => error);
+
+	const result = await resolveQuery({
+		method: "GET",
+		url: "https://domain.com",
+		body: null,
+		config: {
+			httpService: getTestHttpServiceWithJsonResponse({ statusCode: 200, jsonResponse: { name: "test" } }),
+		},
+		schema: async () => await Promise.reject<z.ZodMiniType<{ readonly name: string }>>(loadError),
+		sdkInfo: getTestSdkInfo(),
+		mapMetadata: () => ({}),
+		mapError,
+		mapExtraResponseProps: () => ({}),
+	});
+
+	it(`Should resolve with an '${"invalidSchema" satisfies ErrorReason}' error instead of rejecting`, () => {
+		expect(result.success).toBe(false);
+		expect(result.error?.details.reason).toBe("invalidSchema" satisfies ErrorReason);
+		expect(result.error?.cause).toBe(loadError);
+	});
+
+	it("Should map the error with mapError", () => {
+		expect(mapError).toHaveBeenCalledOnce();
 	});
 });

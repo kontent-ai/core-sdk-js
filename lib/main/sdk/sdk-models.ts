@@ -102,6 +102,9 @@ export type SafePagingQueryResult<TPayload, TError extends KontentSdkError = Kon
 			TError
 	  >;
 
+/**
+ * Resolves where the next page is. Must not throw: an exception escapes the safe paging methods (`fetchAllPagesSafe`, `pagesSafe`).
+ */
 export type GetNextPageData<TPayload extends JsonValue, TMeta = unknown, TExtra = unknown> = (
 	response: QueryResponse<TPayload, TMeta, TExtra>,
 ) => {
@@ -155,6 +158,10 @@ export type QueryInspection = {
 	readonly method: HttpMethod;
 };
 
+/**
+ * Mappers provided by the SDK that builds the query. They must not throw: an exception escapes the safe query methods
+ * (e.g. `fetchSafe`, `executeSafe`) instead of being returned as an error.
+ */
 type QueryMappers<TPayload extends JsonValue, TBody extends HttpRequestBody, TMeta, TExtra, TError extends KontentSdkError> = {
 	readonly mapMetadata: (
 		response: SuccessfulHttpResponse<TPayload, TBody>,

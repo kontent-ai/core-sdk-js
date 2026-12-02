@@ -38,6 +38,26 @@ describe("Default adapter - non-JSON response body", () => {
 		expect(result.response?.payload).toBeNull();
 	});
 
+	it("Should read an empty body of a JSON 204 response as null", async () => {
+		stubFetchWithResponse(() => new Response(null, { status: 204, headers: { [contentTypeHeaderName]: "application/json" } }));
+
+		const result = await getDefaultHttpService().request({ url: testUrl, method: "DELETE" });
+
+		expect(result.success).toBe(true);
+		expect(result.response?.payload).toBeNull();
+	});
+
+	it("Should read a whitespace-only body of a JSON 200 response as null", async () => {
+		stubFetchWithResponse(
+			() => new Response(" \n", { status: 200, headers: { [contentTypeHeaderName]: "application/json; charset=utf-8" } }),
+		);
+
+		const result = await getDefaultHttpService().request({ url: testUrl, method: "GET" });
+
+		expect(result.success).toBe(true);
+		expect(result.response?.payload).toBeNull();
+	});
+
 	it("Should still parse a JSON response body", async () => {
 		const json = { codename: "x" };
 		stubFetchWithResponse(() => Response.json(json));

@@ -30,9 +30,19 @@ export async function transformSafeResult<
 		return { success: false, error: options.mapError(createTransformError(error, safeResult.response.meta.url)) };
 	}
 
-	const validationError = await validateTransformedResponses(options, [data]);
+	const {
+		success: validationSuccess,
+		data: validatedResponses,
+		error: validationError,
+	} = await validateTransformedResponses(options, [data]);
 
-	return validationError ? { success: false, error: validationError } : { success: true, response: data };
+	if (!validationSuccess) {
+		return { success: false, error: validationError };
+	}
+
+	const [validatedResponse = data] = validatedResponses;
+
+	return { success: true, response: validatedResponse };
 }
 
 /**
@@ -60,24 +70,27 @@ export async function transformResponses<
 		return { success: false, error: options.mapError(createTransformError(error, firstResponse.meta.url)) };
 	}
 
-	const validationError = await validateTransformedResponses(options, data);
-
-	return validationError ? { success: false, error: validationError } : { success: true, data };
+	return await validateTransformedResponses(options, data);
 }
 
 /**
- * Validates the transformed payloads against `transformSchema`, returning the mapped error of the first mismatch.
+ * Validates the transformed payloads against `transformSchema` and replaces each payload with the schema output.
+ * Returns the mapped error of the first mismatch.
  */
 async function validateTransformedResponses<TTransformedPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra>(
 	{ transformSchema, mapError }: TransformBaseOptions<TTransformedPayload, TError>,
 	responses: readonly QueryResponse<TTransformedPayload, TMeta, TExtra>[],
-): Promise<TError | undefined> {
-	const validationError = await validatePayloads({
+): Promise<TryCatchResult<readonly QueryResponse<TTransformedPayload, TMeta, TExtra>[], TError>> {
+	const { success, data, error } = await validatePayloads({
 		schema: transformSchema,
-		payloads: responses.map(({ meta, payload }) => ({ url: meta.url, payload })),
+		payloads: responses.map((response) => ({ url: response.meta.url, payload: response.payload, response })),
 	});
 
-	return validationError ? mapError(validationError) : undefined;
+	if (!success) {
+		return { success: false, error: mapError(error) };
+	}
+
+	return { success: true, data: data.map(({ response, payload }) => ({ ...response, payload })) };
 }
 
 function createTransformError(error: unknown, url: URL): KontentSdkError {

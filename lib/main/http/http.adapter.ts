@@ -35,7 +35,7 @@ async function executeRequest(options: AdapterRequestOptions): Promise<AdapterRe
 	}
 
 	const payload = await parseResponse<JsonValue>({
-		parseFunc: async () => (await response.json()) as JsonValue,
+		parseFunc: async () => parseJsonText(await response.text()),
 		abortSignal: options.abortSignal,
 	});
 
@@ -102,6 +102,13 @@ async function parseResponse<TPayload extends AdapterPayload>({
 	// this is to notify the HttpService that the response is not valid JSON or BLOB
 	// HttpService will then convert the error to a KontentSdkError with the reason "invalidResponseBody"
 	throw new AdapterParseError({ message: "Failed to parse the response.", error });
+}
+
+/**
+ * An empty body is valid for a JSON response (e.g. `204 No Content` sent with a JSON content type), so it is read as `null`.
+ */
+function parseJsonText(text: string): JsonValue {
+	return text.trim() === "" ? null : (JSON.parse(text) as JsonValue);
 }
 
 function createAdapterResponse<TPayload extends AdapterPayload>({

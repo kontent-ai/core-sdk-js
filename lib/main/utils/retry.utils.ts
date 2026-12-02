@@ -126,6 +126,7 @@ function canRetryError({
 						"notFound",
 						"unauthorized",
 						"schemaMismatch",
+						"invalidSchema",
 						"aborted",
 						"invalidResponseBody",
 					),

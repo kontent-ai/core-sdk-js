@@ -81,21 +81,22 @@ async function executeQuery<TPayload extends JsonValue, TBody extends HttpReques
 
 	const response = trustQueryResponse<TPayload, TBody>(jsonResponse);
 
-	const validationError = await validatePayloads({
+	const validation = await validatePayloads({
 		schema: queryData.schema,
 		payloads: [{ url: response.adapterResponse.url, payload: response.payload }],
 	});
-	if (validationError) {
-		return { success: false, error: queryData.mapError(validationError) };
+	if (!validation.success) {
+		return { success: false, error: queryData.mapError(validation.error) };
 	}
 
+	const [validated = { payload: response.payload }] = validation.data;
 	const continuationTokenFromResponse = extractContinuationToken(response.adapterResponse.responseHeaders);
 
 	return {
 		success: true,
 		response: {
 			...queryData.mapExtraResponseProps(response),
-			payload: response.payload,
+			payload: validated.payload,
 			meta: {
 				...queryData.mapMetadata(response, { continuationToken: continuationTokenFromResponse }),
 				url: response.adapterResponse.url,

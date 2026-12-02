@@ -35,7 +35,9 @@ The SDK includes a default implementation of the `HttpService` and `HttpAdapter`
 
 These implementations are designed to work out-of-the-box but are also fully customizable. Developers may replace them with custom versions to extend or override the default behavior, depending on specific application requirements.
 
-The `HttpService` returns response payloads as `JsonValue` (or `Blob` for downloads), because it cannot know their shape. Typed payloads come from the query helpers (`createFetchQuery`, `createPagedFetchQuery`, `createMutationQuery`), which validate the payload against the query's schema when one is provided.
+The `HttpService` returns response payloads as `JsonValue` (or `Blob` for downloads), because it cannot know their shape. Typed payloads come from the query helpers (`createFetchQuery`, `createPagedFetchQuery`, `createMutationQuery`), which validate the payload against the query's schema when one is provided. A validated payload is the schema output, so defaults and transforms defined in the schema are applied.
+
+A JSON response with an empty body (e.g. `204 No Content`) is returned with a `null` payload.
 
 ---
 
@@ -152,6 +154,10 @@ if (!success) {
         error.details.url,
         error.details.issues,
       );
+      break;
+    case "invalidSchema":
+      // The schema of the query could not be resolved (e.g. a lazy `() => import(...)` schema factory rejected)
+      console.error("Schema could not be loaded:", error.details.originalError);
       break;
     case "aborted":
       // The request was cancelled through its AbortSignal (including AbortSignal.timeout()).
