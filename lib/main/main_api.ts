@@ -51,6 +51,7 @@ export type {
 	GetNextPageData,
 	MutationQuery,
 	MutationQueryRequest,
+	NextPageData,
 	PagedFetchQuery,
 	PagingConfig,
 	PagingQueryResponse,

@@ -3,8 +3,28 @@ import { KontentSdkError } from "../../models/error.models.js";
 import type { JsonValue } from "../../models/json.models.js";
 import { type TryCatchResult, tryCatch } from "../../utils/try-catch.utils.js";
 import type { QueryResponse } from "../sdk-models.js";
-import { validatePayloads } from "../sdk-utils.js";
+import { toThrowing, validatePayloads } from "../sdk-utils.js";
 import type { PagedTransformOptions, TransformBaseOptions, TransformOptions } from "./transform.models.js";
+
+/**
+ * Builds the safe and throwing variants of a transformed single-response query method (e.g. `fetchSafe` / `fetch`).
+ */
+export function createTransformedMethods<
+	TPayload extends JsonValue,
+	TTransformedPayload extends TPayload,
+	TError extends KontentSdkError,
+	TMeta,
+	TExtra,
+>(
+	options: TransformOptions<TPayload, TTransformedPayload, TError, TMeta, TExtra>,
+	safeFunc: () => Promise<SafeHttpResult<QueryResponse<TPayload, TMeta, TExtra>, TError>>,
+): {
+	readonly safe: () => Promise<SafeHttpResult<QueryResponse<TTransformedPayload, TMeta, TExtra>, TError>>;
+	readonly unsafe: () => Promise<QueryResponse<TTransformedPayload, TMeta, TExtra>>;
+} {
+	const safe = async () => await transformSafeResult(options, await safeFunc());
+	return { safe, unsafe: toThrowing(safe) };
+}
 
 /**
  * Transforms the result of a single query call (e.g. `fetchSafe`) and validates the transformed payload against `transformSchema`.

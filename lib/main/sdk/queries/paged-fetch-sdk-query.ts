@@ -7,22 +7,14 @@ import { resolveQuery } from "../resolve-query.js";
 import type {
 	FetchQueryRequest,
 	GetNextPageData,
+	NextPageData,
 	PagedFetchQuery,
 	PagingConfig,
 	PagingQueryResponse,
 	QueryResponse,
 } from "../sdk-models.js";
-import { unwrapResults } from "../sdk-utils.js";
+import { runMapper, unwrapResults } from "../sdk-utils.js";
 import { createFetchQuery } from "./fetch-sdk-query.js";
-
-type PagedQueryBaseInput<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra> = FetchQueryRequest<
-	TPayload,
-	TError,
-	TMeta,
-	TExtra
-> & {
-	readonly getNextPageData: GetNextPageData<TPayload, TMeta, TExtra>;
-};
 
 /**
  * Input of `createPagedFetchQuery`.
@@ -33,25 +25,25 @@ export type PagedFetchQueryRequest<
 	TMeta,
 	TExtra,
 	TPagingExtra,
-> = PagedQueryBaseInput<TPayload, TError, TMeta, TExtra> & {
+> = FetchQueryRequest<TPayload, TError, TMeta, TExtra> & {
+	readonly getNextPageData: GetNextPageData<TPayload, TMeta, TExtra>;
+	/**
+	 * An exception is returned as a `mapperError` by `fetchAllPagesSafe`.
+	 */
 	readonly mapPagingExtraResponseProps: (responses: readonly QueryResponse<TPayload, TMeta, TExtra>[]) => TPagingExtra;
 };
 
-type PagingInput<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra> = PagedQueryBaseInput<
+type PagingInput<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra> = PagedFetchQueryRequest<
 	TPayload,
 	TError,
 	TMeta,
-	TExtra
+	TExtra,
+	unknown
 > & {
 	readonly pagingConfig: PagingConfig;
 };
 
-type NextPage =
-	| {
-			readonly continuationToken?: string;
-			readonly nextPageUrl?: string;
-	  }
-	| undefined;
+type NextPage = NextPageData | undefined;
 
 export function createPagedFetchQuery<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra, TPagingExtra>(
 	data: PagedFetchQueryRequest<TPayload, TError, TMeta, TExtra, TPagingExtra>,
@@ -63,19 +55,20 @@ export function createPagedFetchQuery<TPayload extends JsonValue, TError extends
 
 	const fetchQuery = createFetchQuery(data);
 
-	const toResponseWithExtraProps = (
-		responses: readonly QueryResponse<TPayload, TMeta, TExtra>[],
-	): PagingQueryResponse<QueryResponse<TPayload, TMeta, TExtra>, TPagingExtra> => ({
-		...data.mapPagingExtraResponseProps(responses),
-		responses,
-	});
-
-	const fetchAllPagesSafe = async (config?: PagingConfig) => {
+	const fetchAllPagesResult = async (
+		config?: PagingConfig,
+	): Promise<TryCatchResult<PagingQueryResponse<QueryResponse<TPayload, TMeta, TExtra>, TPagingExtra>, TError>> => {
 		const { success, data: responses, error } = await fetchAllPageResponses(getPagingData(config));
+
 		if (!success) {
-			return { success: false as const, error };
+			return { success: false, error };
 		}
-		return { ...toResponseWithExtraProps(responses), success: true as const };
+
+		return runMapper({
+			url: data.url.toString(),
+			mapError: data.mapError,
+			map: () => ({ ...data.mapPagingExtraResponseProps(responses), responses }),
+		});
 	};
 
 	const pagesSafe = (config?: PagingConfig) => createPagingQueryIterator(getPagingData(config));
@@ -84,9 +77,14 @@ export function createPagedFetchQuery<TPayload extends JsonValue, TError extends
 		inspect: fetchQuery.inspect,
 		fetchPage: fetchQuery.fetch,
 		fetchPageSafe: fetchQuery.fetchSafe,
-		fetchAllPages: async (config?: PagingConfig) =>
-			toResponseWithExtraProps(unwrapOrThrow(await fetchAllPageResponses(getPagingData(config))).data),
-		fetchAllPagesSafe,
+		fetchAllPages: async (config?: PagingConfig) => unwrapOrThrow(await fetchAllPagesResult(config)).data,
+		fetchAllPagesSafe: async (config?: PagingConfig) => {
+			const { success, data: response, error } = await fetchAllPagesResult(config);
+			if (!success) {
+				return { success: false as const, error };
+			}
+			return { ...response, success: true as const };
+		},
 		pagesSafe,
 		pages: (config?: PagingConfig) => unwrapResults(pagesSafe(config)),
 	};
@@ -115,37 +113,48 @@ async function* createPagingQueryIterator<TPayload extends JsonValue, TError ext
 		}
 
 		pageIndex++;
-		nextPage = resolveNextPage({
-			getNextPageData: data.getNextPageData,
-			pagingConfig: data.pagingConfig,
+
+		const nextPageResult: TryCatchResult<NextPage, TError> = resolveNextPage({
+			data,
 			pageIndex,
 			response: fetchResult.response,
 		});
+
+		// stop iterator when the next page could not be resolved
+		if (!nextPageResult.success) {
+			yield { success: false, error: nextPageResult.error };
+			return;
+		}
+
+		nextPage = nextPageResult.data;
 	}
 }
 
-function resolveNextPage<TPayload extends JsonValue, TMeta, TExtra>({
-	pagingConfig,
-	getNextPageData,
+function resolveNextPage<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra>({
+	data,
 	pageIndex,
 	response,
 }: {
-	readonly getNextPageData: GetNextPageData<TPayload, TMeta, TExtra>;
-	readonly pagingConfig: PagingConfig;
+	readonly data: PagingInput<TPayload, TError, TMeta, TExtra>;
 	readonly pageIndex: number;
 	readonly response: QueryResponse<TPayload, TMeta, TExtra>;
-}): NextPage {
-	const { maxPagesCount } = pagingConfig;
+}): TryCatchResult<NextPage, TError> {
+	const { maxPagesCount } = data.pagingConfig;
 
 	if (maxPagesCount && maxPagesCount > 0 && pageIndex >= maxPagesCount) {
-		return undefined;
+		return { success: true, data: undefined };
 	}
 
-	return match(getNextPageData(response))
-		.returnType<NextPage>()
-		.with({ continuationToken: P.string.minLength(1) }, ({ continuationToken }) => ({ continuationToken }))
-		.with({ nextPageUrl: P.string.minLength(1) }, ({ nextPageUrl }) => ({ nextPageUrl }))
-		.otherwise(() => undefined);
+	return runMapper({
+		url: response.meta.url.toString(),
+		mapError: data.mapError,
+		map: () =>
+			match(data.getNextPageData(response))
+				.returnType<NextPage>()
+				.with({ continuationToken: P.string.minLength(1) }, ({ continuationToken }) => ({ continuationToken }))
+				.with({ nextPageUrl: P.string.minLength(1) }, ({ nextPageUrl }) => ({ nextPageUrl }))
+				.otherwise(() => undefined),
+	});
 }
 
 async function fetchAllPageResponses<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra>(

@@ -393,6 +393,7 @@ function buildRequestHeaders({
 }): readonly Header[] {
 	const combinedHeaders = mergeHeaders(configHeaders ?? [], optionHeaders ?? []);
 	const existingContentTypeHeader = findHeaderByName(combinedHeaders, "Content-Type");
+	const existingContentLengthHeader = findHeaderByName(combinedHeaders, "Content-Length");
 	const existingSdkVersionHeader = findHeaderByName(combinedHeaders, "X-KC-SDKID");
 
 	const contentTypeHeader = match({ existingContentTypeHeader, body })
@@ -401,7 +402,10 @@ function buildRequestHeaders({
 		.otherwise(() => undefined);
 	const sdkVersionHeader = existingSdkVersionHeader ? undefined : createSdkIdHeader(coreSdkInfo);
 
-	const contentLengthHeader = isBlob(body) ? createDefaultContentLengthHeader(body) : undefined;
+	const contentLengthHeader = match({ existingContentLengthHeader, body })
+		.returnType<Header | undefined>()
+		.with({ existingContentLengthHeader: P.nullish, body: P.when(isBlob) }, ({ body }) => createDefaultContentLengthHeader(body))
+		.otherwise(() => undefined);
 
 	return [...combinedHeaders, ...[contentTypeHeader, contentLengthHeader, sdkVersionHeader].filter(isDefined)];
 }

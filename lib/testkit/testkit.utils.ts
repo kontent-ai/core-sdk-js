@@ -3,7 +3,7 @@ import type { HttpService, HttpStatusCode } from "../main/http/http.models.js";
 import { getDefaultHttpService } from "../main/http/http.service.js";
 import type { RetryStrategyOptions, SdkInfo } from "../main/models/core.models.js";
 import type { JsonValue } from "../main/models/json.models.js";
-import type { GetNextPageData } from "../main/sdk/sdk-models.js";
+import type { NextPageData } from "../main/sdk/sdk-models.js";
 import { createContinuationHeader } from "../main/utils/header.utils.js";
 
 const upperBoundLimitForInfinitePaging = 50;
@@ -75,7 +75,7 @@ export function preventInfinitePaging({
 	readonly maxPagesCount: number;
 	readonly continuationToken?: string;
 	readonly nextPageUrl?: string | undefined;
-}): ReturnType<GetNextPageData<null, null, unknown>> {
+}): NextPageData {
 	if (responseIndex >= maxPagesCount + upperBoundLimitForInfinitePaging) {
 		throw new Error("Infinite paging detected");
 	}

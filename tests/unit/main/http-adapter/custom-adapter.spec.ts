@@ -137,6 +137,32 @@ describe("Custom adapter", () => {
 	});
 });
 
+describe("Custom adapter - explicit Content-Length header", async () => {
+	const inputBlob = new Blob(["xyz"], { type: "text/plain" });
+	const explicitContentLength = inputBlob.size.toString();
+
+	const httpService = getDefaultHttpService({
+		adapter: {
+			executeRequest: async ({ url }) =>
+				await Promise.resolve({ url, status: 200, statusText: "", responseHeaders: [], payload: null }),
+		},
+	});
+
+	const { response } = await httpService.uploadFile({
+		url: "https://domain.com",
+		method: "POST",
+		body: inputBlob,
+		requestHeaders: [{ name: "content-length", value: explicitContentLength }],
+	});
+
+	it("Should not add a second content-length header", () => {
+		const contentLengthHeaders = response?.requestHeaders.filter(
+			(m) => m.name.toLowerCase() === ("Content-Length" satisfies KnownHeaderName).toLowerCase(),
+		);
+		expect(contentLengthHeaders?.map((m) => m.value)).toStrictEqual([explicitContentLength]);
+	});
+});
+
 describe("Custom adapter - errors from another core SDK copy", () => {
 	it("Should map a branded abort error that fails 'instanceof' to the 'aborted' reason", async () => {
 		const foreignAbortError = Object.assign(new Error("Aborted by adapter"), { [kontentAiErrorBrands.adapterAbortError]: true });

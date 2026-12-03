@@ -5,7 +5,7 @@ import { unwrapOrThrow } from "../../utils/try-catch.utils.js";
 import type { PagedFetchQuery, PagingConfig, QueryResponse } from "../sdk-models.js";
 import { unwrapResults } from "../sdk-utils.js";
 import type { PagedTransformOptions, TransformOptions } from "./transform.models.js";
-import { transformResponses, transformSafeResult } from "./transform-utils.js";
+import { createTransformedMethods, transformResponses, transformSafeResult } from "./transform-utils.js";
 
 const emptyTransformResultMessage = "Transform returned no response for input";
 
@@ -25,7 +25,7 @@ export function transformPagedFetchQuery<
 	// single-page methods apply the batch transform to one page at a time
 	const singleOptions = toSingleTransformOptions(options);
 
-	const fetchPageSafe = async () => await transformSafeResult(singleOptions, await query.fetchPageSafe());
+	const { safe: fetchPageSafe, unsafe: fetchPage } = createTransformedMethods(singleOptions, query.fetchPageSafe);
 
 	const fetchAllPagesSafe: PagedFetchQuery<TTransformedPayload, TError, TMeta, TExtra, TPagingExtra>["fetchAllPagesSafe"] = async (
 		config,
@@ -56,7 +56,7 @@ export function transformPagedFetchQuery<
 	return {
 		inspect: query.inspect,
 		fetchPageSafe,
-		fetchPage: async () => unwrapOrThrow(await fetchPageSafe()).response,
+		fetchPage,
 		fetchAllPagesSafe,
 		fetchAllPages: async (config) => {
 			const result = await query.fetchAllPages(config);

@@ -1,7 +1,7 @@
 import type { Header, HttpMethod, RetryStrategyOptions } from "../models/core.models.js";
 import type { KontentSdkError } from "../models/error.models.js";
 import type { JsonObject, JsonValue } from "../models/json.models.js";
-import type { LiteralUnionNumber } from "../models/utility.types.js";
+import type { LiteralUnionNumber, PickStringLiteral } from "../models/utility.types.js";
 import type { Failure, Success } from "../utils/try-catch.utils.js";
 
 /**
@@ -50,7 +50,7 @@ export type HttpServiceRequestOptions<TBody extends HttpRequestBody> = {
 };
 
 export type UploadFileRequestOptions = Omit<HttpServiceRequestOptions<Blob>, "method"> & {
-	readonly method: Extract<HttpMethod, "POST" | "PUT" | "PATCH">;
+	readonly method: PickStringLiteral<HttpMethod, "POST" | "PUT" | "PATCH">;
 };
 
 export type DownloadFileRequestOptions = Pick<HttpServiceRequestOptions<null>, "url" | "requestHeaders" | "abortSignal">;

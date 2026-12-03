@@ -103,14 +103,19 @@ export type SafePagingQueryResult<TPayload, TError extends KontentSdkError = Kon
 	  >;
 
 /**
- * Resolves where the next page is. Must not throw: an exception escapes the safe paging methods (`fetchAllPagesSafe`, `pagesSafe`).
+ * Where the next page is. When neither value is set, paging stops.
  */
-export type GetNextPageData<TPayload extends JsonValue, TMeta = unknown, TExtra = unknown> = (
-	response: QueryResponse<TPayload, TMeta, TExtra>,
-) => {
+export type NextPageData = {
 	readonly continuationToken?: string | undefined;
 	readonly nextPageUrl?: string | undefined;
 };
+
+/**
+ * Resolves where the next page is. An exception is returned as a `mapperError` by the safe paging methods.
+ */
+export type GetNextPageData<TPayload extends JsonValue, TMeta = unknown, TExtra = unknown> = (
+	response: QueryResponse<TPayload, TMeta, TExtra>,
+) => NextPageData;
 
 export type PagingConfig = {
 	/**
@@ -151,6 +156,14 @@ export type QueryInputData<
 		readonly authorizationApiKey?: string | undefined;
 	};
 
+/**
+ * Input of `inspectQuery`: the parts of the query input that determine the request, independent of the payload type.
+ */
+export type InspectQueryInput<TError extends KontentSdkError> = Pick<
+	QueryInputData<JsonValue, HttpRequestBody, unknown, unknown, TError>,
+	"url" | "config" | "requestHeaders" | "continuationToken" | "authorizationApiKey" | "sdkInfo" | "body" | "method" | "mapError"
+>;
+
 export type QueryInspection = {
 	readonly url: URL;
 	readonly requestHeaders: readonly Header[];
@@ -159,8 +172,8 @@ export type QueryInspection = {
 };
 
 /**
- * Mappers provided by the SDK that builds the query. They must not throw: an exception escapes the safe query methods
- * (e.g. `fetchSafe`, `executeSafe`) instead of being returned as an error.
+ * Mappers provided by the SDK that builds the query. An exception thrown by `mapMetadata` or `mapExtraResponseProps`
+ * is returned as a `mapperError` by the safe query methods (e.g. `fetchSafe`, `executeSafe`).
  */
 type QueryMappers<TPayload extends JsonValue, TBody extends HttpRequestBody, TMeta, TExtra, TError extends KontentSdkError> = {
 	readonly mapMetadata: (

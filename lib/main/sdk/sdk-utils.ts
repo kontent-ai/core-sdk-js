@@ -1,9 +1,9 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { SafeHttpResult } from "../http/http.models.js";
-import { KontentSdkError } from "../models/error.models.js";
+import { type ErrorDetailsFor, KontentSdkError } from "../models/error.models.js";
 import type { JsonValue } from "../models/json.models.js";
 import { resolveSchema, type SchemaInput } from "../utils/schema.utils.js";
-import { type Failure, type Success, type TryCatchResult, tryCatchAsync, unwrapOrThrow } from "../utils/try-catch.utils.js";
+import { type Failure, type Success, type TryCatchResult, tryCatch, tryCatchAsync, unwrapOrThrow } from "../utils/try-catch.utils.js";
 import type { PagedFetchQuery, Query } from "./sdk-models.js";
 
 export type PayloadToValidate<TPayload extends JsonValue> = {
@@ -20,6 +20,37 @@ export async function* unwrapResults<TResponse, TError extends KontentSdkError>(
 	for await (const result of results) {
 		yield unwrapOrThrow(result).response;
 	}
+}
+
+/**
+ * Turns a safe query method into one that throws the error of a failed result.
+ */
+export function toThrowing<TResponse, TError extends KontentSdkError>(
+	safeFunc: () => Promise<SafeHttpResult<TResponse, TError>>,
+): () => Promise<TResponse> {
+	return async () => unwrapOrThrow(await safeFunc()).response;
+}
+
+/**
+ * Runs a mapper provided by the SDK that builds the query. An exception is returned as a mapped `mapperError`,
+ * so it never escapes the safe query methods.
+ */
+export function runMapper<TData, TError extends KontentSdkError>({
+	map,
+	url,
+	mapError,
+}: {
+	readonly map: () => TData;
+	readonly url: string;
+	readonly mapError: (error: KontentSdkError) => TError;
+}): TryCatchResult<TData, TError> {
+	const { success, data, error } = tryCatch(map);
+
+	if (success) {
+		return { success: true, data };
+	}
+
+	return { success: false, error: mapError(createMapperError(error, url)) };
 }
 
 /**
@@ -125,6 +156,21 @@ function createInvalidSchemaError(error: unknown, payloads: readonly PayloadToVa
 		},
 		details: {
 			reason: "invalidSchema",
+			originalError: error,
+		},
+	});
+}
+
+function createMapperError(error: unknown, url: string): KontentSdkError<ErrorDetailsFor<"mapperError">> {
+	return new KontentSdkError({
+		baseErrorData: {
+			message: `Failed to map the response for '${url}'`,
+			url,
+			retryStrategyOptions: undefined,
+			retryAttempt: undefined,
+		},
+		details: {
+			reason: "mapperError",
 			originalError: error,
 		},
 	});

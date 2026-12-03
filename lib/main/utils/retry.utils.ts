@@ -123,6 +123,7 @@ function canRetryError({
 						"invalidResponse",
 						"invalidUrl",
 						"transformError",
+						"mapperError",
 						"notFound",
 						"unauthorized",
 						"schemaMismatch",

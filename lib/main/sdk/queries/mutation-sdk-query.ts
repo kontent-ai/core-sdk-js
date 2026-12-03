@@ -1,9 +1,9 @@
 import type { HttpRequestBody } from "../../http/http.models.js";
 import type { KontentSdkError } from "../../models/error.models.js";
 import type { JsonValue } from "../../models/json.models.js";
-import { unwrapOrThrow } from "../../utils/try-catch.utils.js";
 import { inspectQuery, resolveQuery } from "../resolve-query.js";
 import type { MutationQuery, MutationQueryRequest } from "../sdk-models.js";
+import { toThrowing } from "../sdk-utils.js";
 
 export function createMutationQuery<
 	TPayload extends JsonValue,
@@ -17,6 +17,6 @@ export function createMutationQuery<
 	return {
 		inspect: () => inspectQuery(data),
 		executeSafe,
-		execute: async () => unwrapOrThrow(await executeSafe()).response,
+		execute: toThrowing(executeSafe),
 	};
 }

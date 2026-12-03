@@ -1,9 +1,8 @@
 import type { KontentSdkError } from "../../models/error.models.js";
 import type { JsonValue } from "../../models/json.models.js";
-import { unwrapOrThrow } from "../../utils/try-catch.utils.js";
 import type { MutationQuery } from "../sdk-models.js";
 import type { TransformOptions } from "./transform.models.js";
-import { transformSafeResult } from "./transform-utils.js";
+import { createTransformedMethods } from "./transform-utils.js";
 
 export function transformMutationQuery<
 	TPayload extends JsonValue,
@@ -17,11 +16,11 @@ export function transformMutationQuery<
 }: TransformOptions<TPayload, TTransformedPayload, TError, TMeta, TExtra> & {
 	readonly query: MutationQuery<TPayload, TError, TMeta, TExtra>;
 }): MutationQuery<TTransformedPayload, TError, TMeta, TExtra> {
-	const executeSafe = async () => await transformSafeResult(options, await query.executeSafe());
+	const { safe, unsafe } = createTransformedMethods(options, query.executeSafe);
 
 	return {
 		inspect: query.inspect,
-		executeSafe,
-		execute: async () => unwrapOrThrow(await executeSafe()).response,
+		executeSafe: safe,
+		execute: unsafe,
 	};
 }

@@ -65,8 +65,10 @@
 		"bump:minor": "pnpm run build && npm version minor -m \"v%s\" && pnpm run build && git push --follow-tags",
 		"bump:major": "pnpm run build && npm version major -m \"v%s\" && pnpm run build && git push --follow-tags"
 	},
+	"dependencies": {
+		"@standard-schema/spec": "^1"
+	},
 	"peerDependencies": {
-		"@standard-schema/spec": "^1",
 		"@zod/mini": "^4",
 		"ts-pattern": "^5",
 		"vitest": "^5"
@@ -80,10 +82,9 @@
 		}
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.9",
+		"@biomejs/biome": "2.6.10",
 		"@kontent-ai/biome-config": "0.7.3",
 		"@kontent-ai/oxlint-config": "0.0.4",
-		"@standard-schema/spec": "1.1.0",
 		"@types/node": "26.6.11",
 		"@vitest/coverage-v8": "5.1.2",
 		"@zod/mini": "4.6.7",

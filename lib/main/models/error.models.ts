@@ -23,6 +23,7 @@ export type ErrorReason = ErrorDetails["reason"];
 export type ErrorDetails =
 	| ReasonData<"adapterError", ErrorWithOriginalError>
 	| ReasonData<"transformError", ErrorWithOriginalError>
+	| ReasonData<"mapperError", ErrorWithOriginalError>
 	| ReasonData<"unauthorized", ErrorWithKontentResponse>
 	| ReasonData<"invalidResponse", ErrorWithKontentResponse>
 	| ReasonData<"invalidResponseBody", ErrorWithOriginalError>

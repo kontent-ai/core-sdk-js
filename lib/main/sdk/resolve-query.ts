@@ -12,15 +12,18 @@ import {
 } from "../utils/header.utils.js";
 import type { TryCatchResult } from "../utils/try-catch.utils.js";
 import { parseUrl } from "../utils/url.utils.js";
-import type { BaseUrl, QueryInputData, QueryInspection, QueryResponse, SdkConfig, SuccessfulHttpResponse } from "./sdk-models.js";
-import { validatePayloads } from "./sdk-utils.js";
+import type {
+	BaseUrl,
+	InspectQueryInput,
+	QueryInputData,
+	QueryInspection,
+	QueryResponse,
+	SdkConfig,
+	SuccessfulHttpResponse,
+} from "./sdk-models.js";
+import { runMapper, validatePayloads } from "./sdk-utils.js";
 
-export function inspectQuery<TError extends KontentSdkError>(
-	data: Pick<
-		QueryInputData<JsonValue, HttpRequestBody, unknown, unknown, TError>,
-		"url" | "config" | "requestHeaders" | "continuationToken" | "authorizationApiKey" | "sdkInfo" | "body" | "method" | "mapError"
-	>,
-): TryCatchResult<QueryInspection, TError> {
+export function inspectQuery<TError extends KontentSdkError>(data: InspectQueryInput<TError>): TryCatchResult<QueryInspection, TError> {
 	const { success, data: resolvedUrl, error } = resolveUrl({ url: data.url, baseUrl: data.config.baseUrl, mapError: data.mapError });
 
 	if (!success) {
@@ -92,13 +95,26 @@ async function executeQuery<TPayload extends JsonValue, TBody extends HttpReques
 	const [validated = { payload: response.payload }] = validation.data;
 	const continuationTokenFromResponse = extractContinuationToken(response.adapterResponse.responseHeaders);
 
+	const mappedData = runMapper({
+		url: response.adapterResponse.url.toString(),
+		mapError: queryData.mapError,
+		map: () => ({
+			extraProps: queryData.mapExtraResponseProps(response),
+			metadata: queryData.mapMetadata(response, { continuationToken: continuationTokenFromResponse }),
+		}),
+	});
+
+	if (!mappedData.success) {
+		return { success: false, error: mappedData.error };
+	}
+
 	return {
 		success: true,
 		response: {
-			...queryData.mapExtraResponseProps(response),
+			...mappedData.data.extraProps,
 			payload: validated.payload,
 			meta: {
-				...queryData.mapMetadata(response, { continuationToken: continuationTokenFromResponse }),
+				...mappedData.data.metadata,
 				url: response.adapterResponse.url,
 				responseHeaders: response.adapterResponse.responseHeaders,
 				status: response.adapterResponse.status,

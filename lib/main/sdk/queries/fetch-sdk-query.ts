@@ -1,8 +1,8 @@
 import type { KontentSdkError } from "../../models/error.models.js";
 import type { JsonValue } from "../../models/json.models.js";
-import { unwrapOrThrow } from "../../utils/try-catch.utils.js";
 import { inspectQuery, resolveQuery } from "../resolve-query.js";
 import type { FetchQuery, FetchQueryRequest, QueryInputData } from "../sdk-models.js";
+import { toThrowing } from "../sdk-utils.js";
 
 export function createFetchQuery<TPayload extends JsonValue, TError extends KontentSdkError, TMeta, TExtra>(
 	data: FetchQueryRequest<TPayload, TError, TMeta, TExtra>,
@@ -13,6 +13,6 @@ export function createFetchQuery<TPayload extends JsonValue, TError extends Kont
 	return {
 		inspect: () => inspectQuery(inputData),
 		fetchSafe,
-		fetch: async () => unwrapOrThrow(await fetchSafe()).response,
+		fetch: toThrowing(fetchSafe),
 	};
 }
